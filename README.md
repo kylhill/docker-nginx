@@ -44,7 +44,9 @@ or generate credential files.
 
 The local patch intentionally permits an empty captcha provider and logs AppSec
 enablement at info level instead of error level. Release downloads remain
-versioned and checksum-verified.
+versioned and checksum-verified. The release archive supplies both
+`lua-resty-http` and `lua-resty-string`, which the image installs under
+`/usr/share/lua/common/resty`.
 
 ## GeoIP databases
 

@@ -13,17 +13,9 @@ LABEL org.opencontainers.image.title="docker-nginx" \
       org.opencontainers.image.vendor="Kyle Hill" \
       org.opencontainers.image.licenses="GPL-3.0-only"
 
-# renovate: datasource=apk depName=lua-resty-string
-ARG LUA_RESTY_STRING_VERSION=0.15-r1
 RUN set -eux; \
-  # lua-resty-string declares an OpenResty-specific package dependency even
-  # though nginx-mod-http-lua provides the same Lua runtime. Extract the
-  # architecture-independent Lua files without installing a second nginx.
-  apk fetch --no-cache --no-progress --match package --output /tmp \
-    "lua-resty-string-${LUA_RESTY_STRING_VERSION}"; \
   apk add --no-cache --no-progress \
     "curl=8.23.0-r0" \
-    "lua-resty-http=0.17.2-r0" \
     "lua-resty-openssl=1.6.1-r0" \
     "lua5.1-cjson=2.1.0-r12" \
     "nginx=1.30.8-r0" \
@@ -32,9 +24,6 @@ RUN set -eux; \
     "nginx-mod-http-lua=1.30.8-r0" \
     "nginx-mod-http-zstd=1.30.8-r0" \
     "tzdata=2026f-r0"; \
-  tar -xzf "/tmp/lua-resty-string-${LUA_RESTY_STRING_VERSION}.apk" \
-    -C / usr/share/lua/common; \
-  rm -f "/tmp/lua-resty-string-${LUA_RESTY_STRING_VERSION}.apk"; \
   # Remove default config
   rm -f /etc/nginx/http.d/default.conf; \
   # Alpine stores its module symlink below this directory. Arbitrary-UID
@@ -45,8 +34,8 @@ RUN set -eux; \
 
 # Install CrowdSec nginx bouncer
 # renovate: datasource=github-release-attachments depName=crowdsecurity/cs-nginx-bouncer
-ARG CROWDSEC_BOUNCER_VERSION=v1.2.3
-ARG CROWDSEC_BOUNCER_SHA256=8cb0c176f01bda3a5fc5493d20bcd7261630c7dfbd60c00b2bff8eefc8fe84d5
+ARG CROWDSEC_BOUNCER_VERSION=v1.2.6
+ARG CROWDSEC_BOUNCER_SHA256=17ea1e5a4805dd292263dd62a07409a9dfcbd4e9a4b62beca2c15abcda7227ae
 LABEL io.github.kylhill.docker-nginx.crowdsec-bouncer.version="${CROWDSEC_BOUNCER_VERSION}"
 RUN --mount=type=bind,source=patches/crowdsec-lua.patch,target=/tmp/crowdsec-lua.patch,ro \
     set -eux; \
@@ -74,6 +63,10 @@ RUN --mount=type=bind,source=patches/crowdsec-lua.patch,target=/tmp/crowdsec-lua
     install -d -m 0755 /usr/local/lua/crowdsec/plugins/crowdsec; \
     install -m 0644 "$CROWDSEC_DIR"/lua-mod/lib/plugins/crowdsec/*.lua \
       /usr/local/lua/crowdsec/plugins/crowdsec/; \
+    # Install the bundled HTTP and string modules on the existing Lua path. \
+    install -d -m 0755 /usr/share/lua/common/resty; \
+    install -m 0644 "$CROWDSEC_DIR"/lua-mod/lib/resty/*.lua \
+      /usr/share/lua/common/resty/; \
     printf 'return "%s"\n' "${CROWDSEC_BOUNCER_VERSION#v}" \
         > /usr/local/lua/crowdsec/bouncer_version.lua; \
     \
