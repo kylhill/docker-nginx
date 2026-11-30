@@ -44,9 +44,12 @@ or generate credential files.
 
 The local patch intentionally permits an empty captcha provider and logs AppSec
 enablement at info level instead of error level. Release downloads remain
-versioned and checksum-verified. The release archive supplies both
-`lua-resty-http` and `lua-resty-string`, which the image installs under
-`/usr/share/lua/common/resty`.
+versioned and checksum-verified. The release archive supplies
+the three `lua-resty-http` modules and its `resty.string` helper, which the image
+installs under `/usr/share/lua/common/resty`. Use HTTP or server-authenticated
+HTTPS for CrowdSec connections and set `USE_TLS_AUTH=false`. The local patch
+suppresses the optional OpenSSL warning at startup. Connections that request
+mTLS still return an error.
 
 ## GeoIP databases
 
@@ -148,17 +151,17 @@ infra repository manages that image's version and digest. Renovate retains its
 dedicated image with an exact point-release tag and digest. Its digest-only
 updates are disabled; version upgrades update both the tag and digest together.
 
-`lua-resty-string` is extracted without its OpenResty dependency, so its Alpine
-package is pinned and updated with the other direct APK dependencies. The
-CrowdSec release version and archive checksum are updated together. The Dockerfile stores
+Renovate updates the CrowdSec release version and archive checksum together.
+The bundled `lua-resty-http` and `lua-resty-string` versions follow that release.
+The Dockerfile stores
 the exact upstream release tag, including its `v` prefix, so Renovate uses it
 directly for release and checksum lookups. The image version label uses that
 tag; `bouncer_version.lua` retains the numeric version expected by deployments.
 
 Routine digest refreshes use `group:allDigest`. The explicit Alpine group
 keeps coupled dependencies together. Native Dockerfile extraction manages
-literal `apk add` version pins; a small custom matcher handles the separately
-downloaded `lua-resty-string` archive. The Renovate workflow uses an image with native APK extraction support.
+literal `apk add` version pins. A custom matcher tracks the CrowdSec release
+version and archive checksum.
 
 The APK registry rule must match the Alpine base branch;
 `scripts/verify-static.sh` rejects drift in either direction. When upgrading that

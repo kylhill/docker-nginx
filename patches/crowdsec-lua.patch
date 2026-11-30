@@ -22,3 +22,28 @@
    end
  
  
+--- a/resty/http_connect.lua
++++ b/resty/http_connect.lua
+@@ -4,5 +4,4 @@
+ local ngx_re_find = ngx.re.find
+ local ngx_log = ngx.log
+-local ngx_WARN = ngx.WARN
+ local ngx_DEBUG = ngx.DEBUG
+ local to_hex = require("resty.string").to_hex
+@@ -12,14 +11,9 @@
+
+ local lib_chain, lib_x509, lib_pkey
+-local openssl_available, res = xpcall(function()
++local openssl_available = pcall(function()
+     lib_chain = require("resty.openssl.x509.chain")
+     lib_x509 = require("resty.openssl.x509")
+     lib_pkey = require("resty.openssl.pkey")
+-end, debug.traceback)
+-
+-if not openssl_available then
+-  ngx_log(ngx_WARN, "failed to load module `resty.openssl.*`, \z
+-                     mTLS isn't supported without lua-resty-openssl:\n", res)
+-end
++end)
+
+ --[[

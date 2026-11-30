@@ -71,8 +71,8 @@ socket server. The default command explicitly uses
 
 `Dockerfile` is used for local and CI builds. The Dockerfile frontend and
 official Alpine stable branch are pinned by digest. Direct Alpine packages are
-version-pinned and managed by Renovate. `lua-resty-string` is extracted without
-installing its OpenResty dependency.
+version-pinned and managed by Renovate. The CrowdSec release archive supplies
+the `lua-resty-http` modules and their `resty.string` helper.
 
 ## CI and Publishing
 

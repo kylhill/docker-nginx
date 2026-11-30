@@ -16,7 +16,6 @@ LABEL org.opencontainers.image.title="docker-nginx" \
 RUN set -eux; \
   apk add --no-cache --no-progress \
     "curl=8.23.0-r0" \
-    "lua-resty-openssl=1.6.1-r0" \
     "lua5.1-cjson=2.1.0-r12" \
     "nginx=1.30.8-r0" \
     "nginx-mod-http-brotli=1.30.8-r0" \
@@ -28,9 +27,7 @@ RUN set -eux; \
   rm -f /etc/nginx/http.d/default.conf; \
   # Alpine stores its module symlink below this directory. Arbitrary-UID
   # operation needs traverse access to load nginx modules.
-  chmod 0755 /var/lib/nginx; \
-  # apk.log records build timestamps and is not useful at runtime.
-  rm -f /var/log/apk.log;
+  chmod 0755 /var/lib/nginx
 
 # Install CrowdSec nginx bouncer
 # renovate: datasource=github-release-attachments depName=crowdsecurity/cs-nginx-bouncer
@@ -42,7 +39,7 @@ RUN --mount=type=bind,source=patches/crowdsec-lua.patch,target=/tmp/crowdsec-lua
     apk add --no-cache --virtual .crowdsec-build-deps \
       "patch=2.8.1-r0"; \
     CROWDSEC_ARCHIVE="/tmp/bouncer.tgz"; \
-    CROWDSEC_DIR="/tmp/crowdsec-nginx-bouncer-${CROWDSEC_BOUNCER_VERSION}"; \
+    CROWDSEC_DIR="/tmp/crowdsec-nginx-bouncer-${CROWDSEC_BOUNCER_VERSION}/lua-mod"; \
     \
     # download, verify, and extract the bouncer tarball
     curl -fsSL --retry 5 --retry-all-errors --retry-delay 2 \
@@ -51,34 +48,39 @@ RUN --mount=type=bind,source=patches/crowdsec-lua.patch,target=/tmp/crowdsec-lua
     echo "${CROWDSEC_BOUNCER_SHA256}  ${CROWDSEC_ARCHIVE}" | sha256sum -c -; \
     tar -xzf "$CROWDSEC_ARCHIVE" -C /tmp; \
     \
-    # Apply the two intentional local behavior fixes without allowing fuzzy
+    # Apply the local CrowdSec fixes without allowing fuzzy
     # matches, so a future upstream source change fails the build.
     patch --batch --forward --fuzz=0 -p1 \
-        -d "$CROWDSEC_DIR/lua-mod/lib" \
+        -d "$CROWDSEC_DIR/lib" \
         < /tmp/crowdsec-lua.patch; \
     \
     # install Lua library files
-    install -Dm 0644 "$CROWDSEC_DIR/lua-mod/lib/crowdsec.lua" \
+    install -Dm 0644 "$CROWDSEC_DIR/lib/crowdsec.lua" \
       /usr/local/lua/crowdsec/crowdsec.lua; \
     install -d -m 0755 /usr/local/lua/crowdsec/plugins/crowdsec; \
-    install -m 0644 "$CROWDSEC_DIR"/lua-mod/lib/plugins/crowdsec/*.lua \
+    install -m 0644 "$CROWDSEC_DIR"/lib/plugins/crowdsec/*.lua \
       /usr/local/lua/crowdsec/plugins/crowdsec/; \
-    # Install the bundled HTTP and string modules on the existing Lua path. \
+    # Install the bundled HTTP client and its string helper. \
     install -d -m 0755 /usr/share/lua/common/resty; \
-    install -m 0644 "$CROWDSEC_DIR"/lua-mod/lib/resty/*.lua \
+    install -m 0644 \
+      "$CROWDSEC_DIR/lib/resty/http.lua" \
+      "$CROWDSEC_DIR/lib/resty/http_connect.lua" \
+      "$CROWDSEC_DIR/lib/resty/http_headers.lua" \
+      "$CROWDSEC_DIR/lib/resty/string.lua" \
       /usr/share/lua/common/resty/; \
     printf 'return "%s"\n' "${CROWDSEC_BOUNCER_VERSION#v}" \
         > /usr/local/lua/crowdsec/bouncer_version.lua; \
     \
     # install ban HTML template only (no captcha)
-    install -Dm 0644 "$CROWDSEC_DIR/lua-mod/templates/ban.html" \
+    install -Dm 0644 "$CROWDSEC_DIR/templates/ban.html" \
       /var/lib/crowdsec/lua/templates/ban.html; \
     \
     # cleanup
     rm -f "$CROWDSEC_ARCHIVE"; \
-    rm -rf "$CROWDSEC_DIR"; \
+    rm -rf "${CROWDSEC_DIR%/lua-mod}"; \
     apk --no-network --repositories-file /dev/null \
       del .crowdsec-build-deps; \
+    # apk.log records build timestamps and is not useful at runtime. \
     rm -f /var/log/apk.log
 
 # ports
