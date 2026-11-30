@@ -43,11 +43,12 @@ the LAPI credentials. The image does not read CrowdSec environment variables
 or generate credential files.
 
 An empty `CAPTCHA_PROVIDER` disables CAPTCHA and uses the configured fallback
-for CAPTCHA decisions. The local patch logs AppSec enablement at info level. Release downloads remain
-versioned and checksum-verified. The image installs the release library tree
-as a unit, including its bundled `resty/` modules. Include
-`/usr/local/lua/crowdsec/?.lua` in nginx's `lua_package_path`. Use HTTP or
-server-authenticated HTTPS for CrowdSec connections and set `USE_TLS_AUTH=false`.
+for CAPTCHA decisions. The local patch logs AppSec enablement at info level.
+Release downloads are versioned and checksum-verified. The image installs
+the release library tree, including its bundled `resty/` modules. Set nginx's
+`lua_package_path` to `/usr/local/lua/crowdsec/?.lua;;` to retain its default paths.
+Use HTTP or server-authenticated HTTPS for CrowdSec connections and set
+`USE_TLS_AUTH=false`.
 The local patch suppresses the optional OpenSSL warning at startup. Connections
 that request mTLS still return an error.
 
@@ -127,29 +128,14 @@ assertions. Lua search paths are shared by the smoke and CrowdSec fixtures.
 
 ## CI and publishing
 
-Forgejo is the authoritative repository; GitHub is the CI and reporting mirror.
-Both publish manifests from already-built platform digests after native runtime
-verification. See [CI and publishing](docs/ci.md) for runner requirements, cache
-isolation, credentials, and retention.
+See [CI and publishing](docs/ci.md) for the Forgejo and GitHub workflows,
+runner requirements, caching, and registry retention.
 
 ## Dependency updates
 
-The Dockerfile frontend, official Alpine base, direct Alpine packages, and
-CrowdSec bouncer archive are pinned. Renovate runs weekly from infra on the authoritative
-Forgejo repositories and opens pull requests for Dockerfile dependency updates.
-The policy is local to this repository. Validate substantial policy changes
-manually with `renovate-config-validator --strict --no-global renovate.json`
-using the central bot image. Configuration-only changes do not trigger image builds.
-All APK dependencies join the Alpine runtime group automatically; a separate
-rule puts the Alpine base in that same group so a stable-branch transition is
-applied atomically. Actions in GitHub and Forgejo workflows are pinned to commit
-SHAs with version comments. Forgejo action digest-only updates are disabled;
-Renovate updates the SHA and version comment together for new releases. Renovate
-also updates pinned CI helper image digests. Forgejo build and validation jobs
-inherit their pinned Node Alpine image from the `oci-build` runner label; the
-infra repository manages that image's version and digest. Renovate retains its
-dedicated image with an exact point-release tag and digest. Its digest-only
-updates are disabled; version upgrades update both the tag and digest together.
+Renovate tracks the pinned Dockerfile frontend, Alpine base and packages, and
+CrowdSec archive. See [CI and publishing](docs/ci.md#dependency-automation) for
+Renovate scheduling, workflow dependency policy, and config validation.
 
 Renovate updates the CrowdSec release version and archive checksum together.
 The bundled `lua-resty-http` and `lua-resty-string` versions follow that release.
@@ -166,8 +152,6 @@ version and archive checksum.
 The APK registry rule must match the Alpine base branch;
 `scripts/verify-static.sh` rejects drift in either direction. When upgrading that
 branch, update its registry URL and package pins together, including nginx and
-its dynamic modules, and verify both image architectures. For Node major
-updates, verify that the image digest matches the new tag. No post-upgrade
-synchronization script runs. CrowdSec updates require the selected release's
-checksum; an unresolved checksum remains empty so build verification fails
-rather than using the previous release's checksum.
+its dynamic modules, and verify both image architectures. CrowdSec updates
+require the selected release's checksum. Build verification fails if the
+checksum is empty.

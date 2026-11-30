@@ -76,27 +76,16 @@ the bundled `lua-resty-http` and `lua-resty-string` modules.
 
 ## CI and Publishing
 
-The expected workflow is local verification followed by a direct push to
-`main` on authoritative Forgejo; GitHub is the CI and reporting mirror.
-GitHub tests amd64 natively; Forgejo tests arm64 natively. Both publish tagged
-manifests from the already-built platform digests.
+Run local verification before pushing to `main` on authoritative Forgejo.
+Preserve native arm64 coverage on Forgejo and native amd64 coverage on GitHub.
+Publish tagged manifests from the already-built platform digests.
 
-See [CI and publishing](docs/ci.md) for runner requirements and registry
-retention. Keep PR and credentialed publishing cache/state isolated. Forgejo
-uses separate persistent builders with fixed names and `--keep-state` cleanup;
-the runner must serialize jobs using those names. Keep ephemeral context names
-distinct from builder names and clean up only successfully created resources.
-Use the persistent builder state as the sole Forgejo build cache; do not add
-local or registry cache exports. Forgejo retention uses the package owner's
-built-in cleanup rule documented in `docs/ci.md`; GitHub retention runs in CI.
+Keep Forgejo PR and publishing builder state isolated. Use persistent builder
+state as the sole Forgejo cache, retain `--keep-state`, and serialize jobs using
+the fixed builder names. Keep per-run contexts distinct from builders and clean
+up only resources that were created successfully.
 
-The weekly Forgejo Renovate workflow tracks the Dockerfile frontend, official
-Alpine base, direct Alpine packages, the CrowdSec bouncer version and archive
-checksum, and action references in GitHub and Forgejo workflows. CI helper
-image digests are pinned and updated automatically. Pin actions to full commit
-SHAs with version comments. Disable digest-only updates for Forgejo actions;
-version upgrades update the SHA and version comment together. Forgejo build and
-validation jobs inherit the digest-pinned Catthehacker `act-latest` image from
-`oci-build`; its tag and digest are managed by the infra repository's runner
-configuration.
-Renovate jobs retain their dedicated pinned image.
+Pin actions to full commit SHAs with version comments. Disable digest-only
+updates for Forgejo actions and update the SHA and version comment together on
+version upgrades. See [CI and publishing](docs/ci.md) for runner images,
+retention, and Renovate policy.

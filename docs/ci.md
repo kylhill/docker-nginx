@@ -1,5 +1,8 @@
 # CI and publishing
 
+Forgejo is authoritative and GitHub is the CI and reporting mirror. Run local
+verification before pushing to `main` on Forgejo.
+
 The Forgejo `docker-publish.yml` workflow runs on relevant pushes to `main` or
 manual dispatch. A single `oci-build` job requires a native arm64 Docker daemon
 and builds and pushes both platform images by digest, but never loads or runs
@@ -40,11 +43,6 @@ tests, examples, or publishing workflows change. Documentation and Renovate-only
 changes run the inexpensive checks without an image build. PR runs cancel older
 runs for the same PR.
 
-Dependency updates run from infra's central Maintenance workflow. This
-repository has no scheduled maintenance or validation workflow. PR checks and
-local verification provide validation. Publishing workflows remain separate
-with their existing trusted-main/manual triggers and isolated publishing caches.
-
 Forgejo image build jobs inherit the digest-pinned Catthehacker
 `act-latest` image from `oci-build`; its tag and digest are managed in the infra
 repository's runner configuration. The image supplies Node.js for checkout,
@@ -54,8 +52,10 @@ runner image change before publishing these workflows.
 The runner must provide Docker daemon access and support for building both
 architectures (including preconfigured QEMU/binfmt emulation for non-native
 builds). Test fixtures are transferred through the Docker API, not host bind mounts.
-The job creates a per-run Docker context from the runner's connection settings,
-including TLS certificates, and passes it explicitly to Buildx. The builder and
+Both Forgejo workflows use `scripts/forgejo-builder.sh` to check the native
+daemon architecture and manage Buildx. Each job creates a per-run Docker context
+from the runner's connection settings, including TLS certificates, and passes
+it explicitly to Buildx. The builder and
 context are removed afterward only if their creation succeeded. PR builds use
 `docker-nginx-pr`; publishing uses `docker-nginx-publish`. Both recreate their
 builder with a stable node name and remove it with `--keep-state`, retaining
@@ -91,11 +91,18 @@ Published images are pulled and tested directly by digest, using
 validation loads its native image locally; the cache-only amd64 build remains
 an explicit Buildx command. These commands add no runtime emulation setup.
 
+## Dependency automation
 
-Dependency update scheduling is owned by infra's Maintenance workflow. Its
-explicit allowlist covers `kylhill/infra`, `kylhill/nixos`, and
-`kylhill/docker-nginx`. Weekly maintenance validation jobs have been removed; PR and local validation
-remain available. The central bot token must have access to all three repositories;
-Validate substantial Renovate policy changes manually with the bot image.
-Deploy the central workflow and disable the old per-repository bot jobs together
-to avoid overlapping bot runs. No credential change is automated.
+Infra's weekly Maintenance workflow runs Renovate for `kylhill/infra`,
+`kylhill/nixos`, and `kylhill/docker-nginx`. The central bot token needs access
+to all three repositories. This repository keeps its policy in `renovate.json`.
+Validate substantial policy changes with the central bot image using
+`renovate-config-validator --strict --no-global renovate.json`.
+
+Renovate tracks the pinned Dockerfile frontend, Alpine base and APKs, CrowdSec
+release and checksum, workflow actions, and CI helper images. Actions are pinned
+to full commit SHAs with version comments. Forgejo action upgrades update both
+and skip digest-only updates. Infra manages the `oci-build` runner image tag and
+digest. Check the digest against the new tag when updating its Node.js major
+version. The Renovate job uses its own point-release image and upgrades the tag
+and digest together.
