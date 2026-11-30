@@ -1,19 +1,24 @@
---- a/plugins/crowdsec/captcha.lua
-+++ b/plugins/crowdsec/captcha.lua
-@@ -26,6 +26,10 @@
- M.ret_code = ngx.HTTP_OK
- 
- function M.New(siteKey, secretKey, TemplateFilePath, captcha_provider, ret_code)
-+    if captcha_provider == nil or captcha_provider == "" then
-+        return
-+    end
-+
- 
-     if siteKey == nil or siteKey == "" then
-       return "no recaptcha site key provided, can't use recaptcha"
 --- a/crowdsec.lua
 +++ b/crowdsec.lua
-@@ -245,7 +245,7 @@
+@@ -127,9 +127,12 @@
+   end
+
+-  local captcha_ok = true
+-  local err = captcha.New(runtime.conf["SITE_KEY"], runtime.conf["SECRET_KEY"], runtime.conf["CAPTCHA_TEMPLATE_PATH"], runtime.conf["CAPTCHA_PROVIDER"], runtime.conf["CAPTCHA_RET_CODE"])
+-  if err ~= nil then
+-    ngx.log(ngx.ERR, "error loading captcha plugin: " .. err)
+-    captcha_ok = false
++  local captcha_ok = false
++  local captcha_provider = runtime.conf["CAPTCHA_PROVIDER"]
++  if captcha_provider ~= nil and captcha_provider ~= "" then
++    local err = captcha.New(runtime.conf["SITE_KEY"], runtime.conf["SECRET_KEY"], runtime.conf["CAPTCHA_TEMPLATE_PATH"], captcha_provider, runtime.conf["CAPTCHA_RET_CODE"])
++    captcha_ok = err == nil
++    if err ~= nil then
++      ngx.log(ngx.ERR, "error loading captcha plugin: " .. err)
++    end
+   end
+   local succ, err, forcible = runtime.cache:set("captcha_ok", captcha_ok)
+@@ -245,7 +248,7 @@
      if u.port ~= nil then
        runtime.conf["APPSEC_HOST"] = runtime.conf["APPSEC_HOST"] .. ":" .. u.port
      end

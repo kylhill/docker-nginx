@@ -36,20 +36,20 @@ matching server. The supported basic example provides the canonical
 ## CrowdSec
 
 The patched CrowdSec Lua library is installed below `/usr/local/lua/crowdsec`
-and its ban template is installed at
-`/var/lib/crowdsec/lua/templates/ban.html`. Deployments must provide both the
+and its upstream templates are installed under `/var/lib/crowdsec/lua/templates`.
+The ban template is available there as `ban.html`. Deployments must provide both the
 nginx HTTP-context Lua configuration and the bouncer configuration containing
 the LAPI credentials. The image does not read CrowdSec environment variables
 or generate credential files.
 
-The local patch intentionally permits an empty captcha provider and logs AppSec
-enablement at info level instead of error level. Release downloads remain
-versioned and checksum-verified. The release archive supplies
-the three `lua-resty-http` modules and its `resty.string` helper, which the image
-installs under `/usr/share/lua/common/resty`. Use HTTP or server-authenticated
-HTTPS for CrowdSec connections and set `USE_TLS_AUTH=false`. The local patch
-suppresses the optional OpenSSL warning at startup. Connections that request
-mTLS still return an error.
+An empty `CAPTCHA_PROVIDER` disables CAPTCHA and uses the configured fallback
+for CAPTCHA decisions. The local patch logs AppSec enablement at info level. Release downloads remain
+versioned and checksum-verified. The image installs the release library tree
+as a unit, including its bundled `resty/` modules. Include
+`/usr/local/lua/crowdsec/?.lua` in nginx's `lua_package_path`. Use HTTP or
+server-authenticated HTTPS for CrowdSec connections and set `USE_TLS_AUTH=false`.
+The local patch suppresses the optional OpenSSL warning at startup. Connections
+that request mTLS still return an error.
 
 ## GeoIP databases
 
