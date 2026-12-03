@@ -17,11 +17,11 @@ RUN set -eux; \
   apk add --no-cache --no-progress \
     "curl=8.23.0-r0" \
     "lua5.1-cjson=2.1.0-r12" \
-    "nginx=1.30.8-r0" \
-    "nginx-mod-http-brotli=1.30.8-r0" \
-    "nginx-mod-http-geoip2=1.30.8-r0" \
-    "nginx-mod-http-lua=1.30.8-r0" \
-    "nginx-mod-http-zstd=1.30.8-r0" \
+    "nginx=1.30.8-r1" \
+    "nginx-mod-http-brotli=1.30.8-r1" \
+    "nginx-mod-http-geoip2=1.30.8-r1" \
+    "nginx-mod-http-lua=1.30.8-r1" \
+    "nginx-mod-http-zstd=1.30.8-r1" \
     "tzdata=2026f-r0"; \
   # Remove default config
   rm -f /etc/nginx/http.d/default.conf; \
