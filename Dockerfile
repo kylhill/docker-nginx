@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
 
-FROM docker.io/library/alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
+FROM docker.io/library/alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
 
 SHELL ["/bin/ash", "-o", "pipefail", "-c"]
 
@@ -17,11 +17,11 @@ RUN set -eux; \
   apk add --no-cache --no-progress \
     "curl=8.23.0-r0" \
     "lua5.1-cjson=2.1.0-r12" \
-    "nginx=1.30.8-r1" \
-    "nginx-mod-http-brotli=1.30.8-r1" \
-    "nginx-mod-http-geoip2=1.30.8-r1" \
-    "nginx-mod-http-lua=1.30.8-r1" \
-    "nginx-mod-http-zstd=1.30.8-r1" \
+    "nginx=1.30.8-r3" \
+    "nginx-mod-http-brotli=1.30.8-r3" \
+    "nginx-mod-http-geoip2=1.30.8-r3" \
+    "nginx-mod-http-lua=1.30.8-r3" \
+    "nginx-mod-http-zstd=1.30.8-r3" \
     "tzdata=2026f-r0"; \
   # Remove default config
   rm -f /etc/nginx/http.d/default.conf; \
