@@ -37,7 +37,6 @@ jobs:
       DOCKER_TLS_VERIFY: "1"
       DOCKER_CERT_PATH: /certs/client
       BUILDX_BUILDER: docker-nginx
-      BUILDX_CONTEXT: ci-context-${{ forgejo.run_id }}
       # renovate: datasource=docker depName=moby/buildkit
       BUILDKIT_IMAGE: docker.io/moby/buildkit:buildx-stable-1@sha256:baf6138eb8c37644800c7c913fba051e840ebb9ba13eaf92d92ef9a1712d0b4c
       # renovate: datasource=docker depName=docker/buildkit-syft-scanner
@@ -46,10 +45,16 @@ jobs:
     steps:
       - name: Install ShellCheck
         run: |
-          apt-get update
-          apt-get install --no-install-recommends -y shellcheck
+          if ! command -v shellcheck >/dev/null; then
+            TIMEFORMAT='ShellCheck installation: %3R s'
+            time {
+              apt-get update
+              apt-get install --no-install-recommends -y shellcheck
+            }
+          fi
 
       - name: Checkout
+        id: checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -57,12 +62,7 @@ jobs:
       - name: Check scripts
         run: scripts/verify-static.sh
 
-      - name: Create Docker context
-        id: docker_context
-        run: docker context create "${BUILDX_CONTEXT}"
-
-      - name: Create Buildx builder
-        id: builder
+      - name: Initialize Docker context and builder
         run: scripts/forgejo-builder.sh create
 
       - name: Log in to Forgejo registry
@@ -110,10 +110,6 @@ jobs:
         if: always()
         run: docker logout git.tacomafia.net
 
-      - name: Remove Buildx builder
-        if: always() && steps.builder.outcome == 'success'
-        run: scripts/forgejo-builder.sh remove
-
-      - name: Remove Docker context
-        if: always() && steps.docker_context.outcome == 'success'
-        run: docker context rm "${BUILDX_CONTEXT}"
+      - name: Clean up Docker build resources
+        if: always() && steps.checkout.outcome == 'success'
+        run: scripts/forgejo-builder.sh remove "${ARM64_DIGEST:+${IMAGE}@${ARM64_DIGEST}}"

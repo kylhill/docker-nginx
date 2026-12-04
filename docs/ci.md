@@ -36,34 +36,28 @@ Until the account rule is configured, this workflow performs no Forgejo
 retention. Actual disk reclamation also depends on server blob garbage collection;
 this rule does not remove dangling digest versions.
 
-PR validation starts with Static checks. These
-checks must pass before the image job starts. Both jobs use `oci`.
-The image job runs only when Dockerfile, build configuration, patches, scripts,
-tests, examples, or publishing workflows change. Documentation and Renovate-only
-changes run the inexpensive checks without an image build. PR runs cancel older
-runs for the same PR.
+A single `oci` PR job checks out the repository and runs offline checks first.
+It builds images only when Dockerfile, build configuration, patches, scripts,
+tests, examples, or publishing workflows change. The combined job has a
+60-minute deadline. PR runs cancel older runs for the same PR.
 
-Forgejo image build jobs inherit the digest-pinned Catthehacker
-`act-26.04` image from `oci`; its tag and digest are managed in the infra
-repository's runner configuration. The image supplies Node.js for checkout,
-Bash, Docker CLI and Buildx, Git, OpenSSL, and Python 3. Static and publishing
-jobs install ShellCheck with apt before running offline checks. Deploy the
-runner image change before publishing these workflows.
-The runner must provide Docker daemon access and support for building both
-architectures (including preconfigured QEMU/binfmt emulation for non-native
-builds). Test fixtures are transferred through the Docker API, not host bind mounts.
-Both build jobs opt in to the nested daemon with job-level Docker TLS settings
-and a read-only `/certs/client` mount. They use `scripts/forgejo-builder.sh` to
-check the native daemon architecture and manage Buildx. Each job creates a
-per-run Docker context from its TLS settings and passes it explicitly to Buildx.
-The builder and context are removed afterward only if their creation succeeded.
+The digest-pinned Catthehacker `act-26.04` image supplies Node.js, Bash, Docker
+CLI and Buildx, Git, OpenSSL, and Python 3. Jobs install ShellCheck with apt if
+needed. The daemon supports both architectures with preconfigured QEMU/binfmt
+for amd64. Test fixtures are transferred through the Docker API.
 
-Both jobs use the builder name `docker-nginx` and a stable node name. Removing
-the builder with `--keep-state` retains its named state volume inside rootless
-Docker. Runner capacity one serializes access to this shared cache. PR jobs
-use a run-specific test image tag. Keep eligible repositories and contributors
-trusted because PR jobs can write cache state that publishing will reuse.
-Docker and registry credentials remain scoped to the jobs that use them.
+Both jobs opt in to rootless Docker through job-level TLS settings and a
+read-only `/certs/client` mount. The runner-wide volume allowlist and the shared
+BuildKit state require trusted workloads. Restrict PR validation to
+same-repository changes from trusted contributors.
+
+The builder helper verifies native arm64 and creates a fixed context in the
+job-local Docker configuration. Runner capacity one serializes use of the
+`docker-nginx` builder, its stable node, and the `docker-nginx:test-arm64` tag.
+Cleanup removes the builder with `--keep-state`, its context, and the local test
+image reference. Initialization clears a leftover builder container while
+retaining its named state volume. Publishing removes its local arm64 test
+digest reference after testing.
 
 `.forgejo/buildkitd.toml` enables BuildKit garbage collection with a 15 GB
 usage target per builder, a 2 GB retained-cache floor, and a 10 GB free-space

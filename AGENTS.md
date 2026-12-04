@@ -82,7 +82,8 @@ Publish tagged manifests from the already-built platform digests.
 
 Share the persistent `docker-nginx` Buildx state between trusted same-repository
 PRs and publishing. Retain `--keep-state` and runner capacity one to serialize
-access. Use per-run Docker contexts and remove only resources created by the job.
+access. Use a fixed job-local Docker context and clean up the dedicated builder
+container while retaining its named state volume.
 Build jobs explicitly opt in to the nested daemon's TLS connection.
 
 Pin actions to full commit SHAs with version comments. Disable digest-only

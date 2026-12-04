@@ -11,21 +11,36 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  static:
-    name: Static checks
+  validate:
+    name: Validate pull request
     if: forgejo.event.pull_request.head.repo.full_name == forgejo.repository
     runs-on: oci
-    timeout-minutes: 10
+    container:
+      volumes:
+        - /certs/client:/certs/client:ro
+    timeout-minutes: 60
     defaults:
       run:
         shell: bash
-    outputs:
-      build: ${{ steps.changes.outputs.build }}
+    env:
+      DOCKER_HOST: "tcp://localhost:2376"
+      DOCKER_TLS_VERIFY: "1"
+      DOCKER_CERT_PATH: /certs/client
+      BUILDX_BUILDER: docker-nginx
+      TEST_IMAGE: docker-nginx:test-arm64
+      # renovate: datasource=docker depName=moby/buildkit
+      BUILDKIT_IMAGE: docker.io/moby/buildkit:buildx-stable-1@sha256:baf6138eb8c37644800c7c913fba051e840ebb9ba13eaf92d92ef9a1712d0b4c
+
     steps:
       - name: Install ShellCheck
         run: |
-          apt-get update
-          apt-get install --no-install-recommends -y shellcheck
+          if ! command -v shellcheck >/dev/null; then
+            TIMEFORMAT='ShellCheck installation: %3R s'
+            time {
+              apt-get update
+              apt-get install --no-install-recommends -y shellcheck
+            }
+          fi
 
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -53,47 +68,17 @@ jobs:
             echo 'build=true' >> "$GITHUB_OUTPUT"
           fi
 
-  build:
-    name: Build and integration tests
-    needs: static
-    if: needs.static.outputs.build == 'true'
-    runs-on: oci
-    container:
-      volumes:
-        - /certs/client:/certs/client:ro
-    timeout-minutes: 60
-    defaults:
-      run:
-        shell: bash
-    env:
-      DOCKER_HOST: "tcp://localhost:2376"
-      DOCKER_TLS_VERIFY: "1"
-      DOCKER_CERT_PATH: /certs/client
-      BUILDX_BUILDER: docker-nginx
-      TEST_IMAGE: docker-nginx:test-arm64-${{ forgejo.run_id }}
-      BUILDX_CONTEXT: pr-context-${{ forgejo.run_id }}
-      # renovate: datasource=docker depName=moby/buildkit
-      BUILDKIT_IMAGE: docker.io/moby/buildkit:buildx-stable-1@sha256:baf6138eb8c37644800c7c913fba051e840ebb9ba13eaf92d92ef9a1712d0b4c
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Create Docker context
-        id: docker_context
-        run: docker context create "${BUILDX_CONTEXT}"
-
-      - name: Create Buildx builder
-        id: builder
+      - name: Initialize Docker context and builder
+        if: steps.changes.outputs.build == 'true'
         run: scripts/forgejo-builder.sh create
 
       - name: Build amd64
+        if: steps.changes.outputs.build == 'true'
         run: |
           docker buildx build --platform linux/amd64 --pull --output type=cacheonly .
 
       - name: Build and test arm64
+        if: steps.changes.outputs.build == 'true'
         run: |
           docker buildx build --platform linux/arm64 --pull \
             --load --tag "${TEST_IMAGE}" .
@@ -101,10 +86,6 @@ jobs:
           IMAGE="${TEST_IMAGE}" \
             scripts/verify-integration.sh
 
-      - name: Remove Buildx builder
-        if: always() && steps.builder.outcome == 'success'
-        run: scripts/forgejo-builder.sh remove
-
-      - name: Remove Docker context
-        if: always() && steps.docker_context.outcome == 'success'
-        run: docker context rm "${BUILDX_CONTEXT}"
+      - name: Clean up Docker build resources
+        if: always() && steps.changes.outputs.build == 'true'
+        run: scripts/forgejo-builder.sh remove "${TEST_IMAGE}"
