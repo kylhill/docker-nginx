@@ -13,8 +13,8 @@ remove_stale_container() {
     fi
 }
 
-if [[ ${DOCKER_HOST:-} != tcp://* || ${DOCKER_TLS_VERIFY:-} != 1 || -z ${DOCKER_CERT_PATH:-} ]]; then
-    echo "Configure the nested Docker TCP endpoint and client TLS before running this helper." >&2
+if [[ ${DOCKER_HOST:-} != tcp://localhost:2376 || ${DOCKER_TLS_VERIFY:-} != 1 || -z ${DOCKER_CERT_PATH:-} ]]; then
+    echo "Configure DOCKER_HOST=tcp://localhost:2376 and client TLS before running this helper." >&2
     exit 1
 fi
 
