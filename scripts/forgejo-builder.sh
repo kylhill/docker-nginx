@@ -7,7 +7,7 @@ case "${1:-}" in
         case "${daemon_arch}" in
             arm64 | aarch64) ;;
             *)
-                echo "oci-build must provide a native arm64 Docker daemon; found ${daemon_arch}." >&2
+                echo "oci must provide a native arm64 Docker daemon; found ${daemon_arch}." >&2
                 exit 1
                 ;;
         esac

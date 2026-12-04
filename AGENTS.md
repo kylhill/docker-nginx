@@ -80,10 +80,10 @@ Run local verification before pushing to `main` on authoritative Forgejo.
 Preserve native arm64 coverage on Forgejo and native amd64 coverage on GitHub.
 Publish tagged manifests from the already-built platform digests.
 
-Keep Forgejo PR and publishing builder state isolated. Use persistent builder
-state as the sole Forgejo cache, retain `--keep-state`, and serialize jobs using
-the fixed builder names. Keep per-run contexts distinct from builders and clean
-up only resources that were created successfully.
+Share the persistent `docker-nginx` Buildx state between trusted same-repository
+PRs and publishing. Retain `--keep-state` and runner capacity one to serialize
+access. Use per-run Docker contexts and remove only resources created by the job.
+Build jobs explicitly opt in to the nested daemon's TLS connection.
 
 Pin actions to full commit SHAs with version comments. Disable digest-only
 updates for Forgejo actions and update the SHA and version comment together on

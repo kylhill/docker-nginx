@@ -24,13 +24,19 @@ concurrency:
 
 jobs:
   build:
-    runs-on: oci-build
+    runs-on: oci
+    container:
+      volumes:
+        - /certs/client:/certs/client:ro
     timeout-minutes: 60
     defaults:
       run:
         shell: bash
     env:
-      BUILDX_BUILDER: docker-nginx-publish
+      DOCKER_HOST: "tcp://localhost:2376"
+      DOCKER_TLS_VERIFY: "1"
+      DOCKER_CERT_PATH: /certs/client
+      BUILDX_BUILDER: docker-nginx
       BUILDX_CONTEXT: ci-context-${{ forgejo.run_id }}
       # renovate: datasource=docker depName=moby/buildkit
       BUILDKIT_IMAGE: docker.io/moby/buildkit:buildx-stable-1@sha256:baf6138eb8c37644800c7c913fba051e840ebb9ba13eaf92d92ef9a1712d0b4c
