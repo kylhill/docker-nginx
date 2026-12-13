@@ -9,7 +9,7 @@ Document non-obvious contracts and recovery, not source walkthroughs.
 Use temporary checks for ordinary changes; keep permanent fixtures for
 consequential behavior not covered by native checks.
 
-Use [canonical verification](README.md#build-and-verification): offline checks
+Use [canonical verification](README.md#getting-started): offline checks
 for script changes, affected disposable runtime cases for fixtures, full
 native verification for image dependencies. Keep both supported platforms,
 digest and checksum integrity, and the [CI cache trust boundary](docs/ci.md).

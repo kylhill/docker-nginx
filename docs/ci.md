@@ -10,9 +10,15 @@ and CrowdSec checksum and strict patch verification.
 Forgejo's TLS daemon access and shared Buildx state are trusted-only.
 Keep runner capacity one for the shared builder; cleanup removes the
 builder container with `--keep-state`. Reproduce failures using
-[local verification](../README.md#build-and-verification) with the failing
+[local verification](../README.md#getting-started) with the failing
 native digest. Use offline verification for script or policy failures
 before repeating an image build.
+
+Set `TEST_CASES=contract`, `enabled`, or `nonroot` to isolate a failure.
+Fixtures use disposable containers, volumes and a private network; the
+daemon need not see checkout paths. Arbitrary UIDs need accessible config and
+runtime directories and a traversable `/var/lib/nginx` for relative module paths.
+Keep certificates, GeoIP data and CrowdSec credentials in deployment configuration.
 
 Publishing requires a package-scoped `REGISTRY_TOKEN`. Configure Forgejo's
 package cleanup rule separately: match only `docker-nginx/sha-[a-f0-9]{12}`,
