@@ -1,92 +1,16 @@
-# Repository Agent Instructions
+# Agent instructions
 
-## Validation loop
+Forgejo is authoritative; the GitHub mirror is not an edit target. This
+repository owns the image; infra owns managed deployment configuration.
+Never publish or deploy without explicit authorization.
 
-Use the scripts as the canonical entry points; do not build manually first.
+Prefer deletion, native tools, least privilege and low resource use.
+Document non-obvious contracts and recovery, not source walkthroughs.
+Use temporary checks for ordinary changes; keep permanent fixtures for
+consequential behavior not covered by native checks.
 
-See [Build and verification](README.md#build-and-verification) for canonical
-commands, options, and test cases.
-
-| Changed inputs | Required checks |
-| --- | --- |
-| Guidance/prose only | Review the diff and `git diff --check`; no Docker build |
-| Test scripts | `scripts/verify-static.sh` and affected runtime cases |
-| Fixtures/example config | Affected runtime cases against a current image |
-| Dockerfile/packages/CrowdSec patch | Build once and run the full native suite |
-| Architecture-sensitive dependencies | Both architecture builds and native runtime coverage through CI |
-| CI workflows | Offline checks and review platform, cache, export, and cleanup behavior; CI verifies runner-specific execution |
-
-Run affected cases during iteration and the required coverage once after the
-final relevant edit. Repeat passed checks only after relevant input changes or
-when a failure leaves a concern unresolved. Report what ran and any checks
-that could not run. No repository-specific skill is needed for this loop.
-
-The development host has no usable default Docker bridge network. Prefer
-`--network host` for ad-hoc containers that need networking and `--network none`
-for offline checks. Preserve the integration suite's explicit network.
-
-Test fixtures use separate per-run named volumes populated with `docker cp`
-through stopped staging containers from `IMAGE`, without starting nginx.
-Keep workload configuration mounts read-only and preserve fixture permissions.
-No fixture paths need to be shared with the Docker daemon. Register created
-volumes and staging containers for EXIT cleanup; remove all staging/workload
-containers before volumes on both success and failure.
-Keep public runtime contract paths explicit in assertions. Put test-only feature
-values in `tests/fixtures/features.env` and render templates from those values;
-avoid duplicating ports, credentials, and response text in shell assertions.
-Prefer observable behavior over nginx log wording or upstream source line numbers.
-
-## Architecture
-
-The image is based directly on the official Alpine image. It packages nginx,
-the required Alpine dynamic modules, and the patched CrowdSec Lua bouncer.
-There is no init system or entrypoint script: Docker starts nginx directly with
-`daemon off`, nginx is PID 1, and the image stop signal is `SIGQUIT`.
-
-The image contains no nginx defaults and performs no configuration generation.
-A complete `/config/nginx/nginx.conf` must be mounted before startup. The image
-never writes below `/config`; read-only deployments provide writable, noexec
-tmpfs mounts for `/run` and `/tmp`.
-
-The health check requests `/health` over
-`/run/nginx-healthcheck.sock`. External configuration must define that Unix
-socket server. The default command explicitly uses
-`/config/nginx/nginx.conf`, stderr logging, and `/run/nginx.pid`.
-
-## Key Conventions
-
-- nginx configuration, GeoIPUpdate scheduling, TLS/QUIC material, and CrowdSec
-  runtime credentials are deployment responsibilities.
-- The CrowdSec Lua library is installed below `/usr/local/lua/crowdsec`; its ban
-  template is at `/var/lib/crowdsec/lua/templates/ban.html`.
-- Keep the local CrowdSec patch strict (`--fuzz=0`) and release archive
-  checksum verification intact.
-- Preserve arbitrary-UID operation. Alpine resolves relative module paths
-  through `/var/lib/nginx/modules`, so `/var/lib/nginx` must remain traversable.
-- Keep nginx temporary files, the PID, caches, and health socket below `/tmp`
-  or `/run`, never the image filesystem or `/config`.
-- FastCGI and PHP remain unsupported.
-
-## Dockerfile
-
-`Dockerfile` is used for local and CI builds. The Dockerfile frontend and
-official Alpine stable branch are pinned by digest. Direct Alpine packages are
-version-pinned and managed by Renovate. The CrowdSec release archive supplies
-the bundled `lua-resty-http` and `lua-resty-string` modules.
-
-## CI and Publishing
-
-Run local verification before pushing to `main` on authoritative Forgejo.
-Preserve native arm64 coverage on Forgejo and native amd64 coverage on GitHub.
-Publish tagged manifests from the already-built platform digests.
-
-Share the persistent `docker-nginx` Buildx state between trusted same-repository
-PRs and publishing. Retain `--keep-state` and runner capacity one to serialize
-access. Use a fixed job-local Docker context and clean up the dedicated builder
-container while retaining its named state volume.
-Build jobs explicitly opt in to the nested daemon's TLS connection.
-
-Pin actions to full commit SHAs with version comments. Disable digest-only
-updates for Forgejo actions and update the SHA and version comment together on
-version upgrades. See [CI and publishing](docs/ci.md) for runner images,
-retention, and Renovate policy.
+Use [canonical verification](README.md#build-and-verification): offline checks
+for script changes, affected disposable runtime cases for fixtures, full
+native verification for image dependencies. Keep both supported platforms,
+digest and checksum integrity, and the [CI cache trust boundary](docs/ci.md).
+Fixture config stays read-only and Docker resources must be cleaned on failure.

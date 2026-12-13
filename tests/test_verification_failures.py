@@ -14,6 +14,7 @@ FAKE_DOCKER = r'''#!/usr/bin/env python3
 import json
 import os
 import sys
+import time
 
 args = sys.argv[1:]
 with open(os.environ["DOCKER_JOURNAL"], "a") as journal:
@@ -22,11 +23,11 @@ if args[0] == "run":
     if os.environ["SCENARIO"].startswith("run-failure"):
         sys.exit(42)
     print("test-container")
+elif args[0] == "wait":
+    time.sleep(20)
 elif args[0] == "inspect" and "-f" in args:
     template = args[args.index("-f") + 1]
-    if template == "{{.State.Running}} {{.State.ExitCode}}":
-        print("true 0")
-    elif ".State.Health.Log" in template:
+    if ".State.Health.Log" in template:
         print("test health-check diagnostic")
     else:
         print("test container state")
@@ -78,7 +79,7 @@ class VerificationFailureTests(unittest.TestCase):
     def test_missing_configuration_cannot_hang_forever(self):
         result, calls = self.run_verifier("running")
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn("did not reject configuration within 1s", result.stderr)
+        self.assertIn("could not confirm missing-configuration exit within 1s", result.stderr)
         self.assertTrue(any(call[0] == "rm" for call in calls))
 
     def test_cleanup_failure_is_reported_without_hiding_original_failure(self):

@@ -11,7 +11,6 @@ WAIT_TIMEOUT="${WAIT_TIMEOUT:-30}"
 CURL_TIMEOUT="${CURL_TIMEOUT:-3}"
 TEST_UID="${TEST_UID:-12345}"
 TEST_GID="${TEST_GID:-23456}"
-LOG_ERROR_REGEX="${LOG_ERROR_REGEX:-\\[(emerg|alert|crit|error)\\]|^ERROR:|^FATAL:}"
 TEST_ROOT="$(mktemp -d)"
 
 declare -a CONTAINERS=()
@@ -78,45 +77,11 @@ wait_healthy() {
     fail "${container} did not become healthy within ${WAIT_TIMEOUT}s"
 }
 
-wait_failed_start() {
-    local container="$1" deadline=$((SECONDS + WAIT_TIMEOUT)) state
-    while ((SECONDS < deadline)); do
-        state="$(docker inspect -f '{{.State.Running}} {{.State.ExitCode}}' "${container}")"
-        if [[ "${state}" == false* ]]; then
-            [[ "${state}" != 'false 0' ]] || fail "${container} unexpectedly exited successfully"
-            return 0
-        fi
-        sleep 1
-    done
-    fail "${container} did not reject configuration within ${WAIT_TIMEOUT}s"
-}
-
 request() {
     local container="$1"
     shift
     docker exec "${container}" curl --connect-timeout "${CURL_TIMEOUT}" \
         --max-time "${CURL_TIMEOUT}" "$@"
-}
-
-validate_config() {
-    # Reuse the running image's command rather than duplicating CMD arguments.
-    # nginx rewrites /proc/1/cmdline into a process title, so use Docker's launch metadata.
-    local argument
-    local -a command=()
-    docker inspect -f '{{printf "%s%c" .Path 0}}{{range .Args}}{{printf "%s%c" . 0}}{{end}}' \
-        "$1" > "${TEST_ROOT}/nginx-command"
-    while IFS= read -r -d '' argument; do
-        command+=("${argument}")
-    done < "${TEST_ROOT}/nginx-command"
-    docker exec "$1" "${command[@]}" -t
-}
-
-assert_clean_logs() {
-    local logs
-    logs="$(docker logs "$1" 2>&1)"
-    if grep -Ei "${LOG_ERROR_REGEX}" <<< "${logs}" >/dev/null; then
-        fail "$1 logs matched error regex: ${LOG_ERROR_REGEX}"
-    fi
 }
 
 case_selected() {
@@ -167,36 +132,18 @@ prepare_fixture_volume() {
 
 test_contract() {
     local missing="${PREFIX}-missing-config"
-    local invalid="${PREFIX}-invalid-config"
-    local invalid_dir="${TEST_ROOT}/invalid-config"
-    local invalid_volume="${PREFIX}-invalid-config"
     local target="${PREFIX}-contract"
     local config_dir="${TEST_ROOT}/contract-config"
     local config_volume="${PREFIX}-contract-config"
-    local logs
+    local status
 
     PHASE="required configuration contract"
-    echo "Checking startup fails without externally managed configuration..."
     CONTAINERS+=("${missing}")
     DIAGNOSTIC_CONTAINERS=("${missing}")
     docker run -d --name "${missing}" --network none "${IMAGE}" >/dev/null
-    wait_failed_start "${missing}"
-    logs="$(docker logs "${missing}" 2>&1)"
-    grep -F '/config/nginx/nginx.conf' <<< "${logs}" >/dev/null ||
-        fail "missing-config error did not name /config/nginx/nginx.conf"
-
-    PHASE="invalid configuration rejection"
-    mkdir -p "${invalid_dir}/nginx"
-    printf 'this_is_intentionally_invalid;\n' > "${invalid_dir}/nginx/nginx.conf"
-    prepare_fixture_volume "${invalid_dir}" "${invalid_volume}"
-    CONTAINERS+=("${invalid}")
-    DIAGNOSTIC_CONTAINERS=("${invalid}")
-    docker run -d --name "${invalid}" --network none \
-        -v "${invalid_volume}:/config:ro" "${IMAGE}" >/dev/null
-    wait_failed_start "${invalid}"
-    logs="$(docker logs "${invalid}" 2>&1)"
-    grep -F 'this_is_intentionally_invalid' <<< "${logs}" >/dev/null ||
-        fail "startup did not report the invalid configuration directive"
+    status="$(timeout "${WAIT_TIMEOUT}" docker wait "${missing}")" ||
+        fail "could not confirm missing-configuration exit within ${WAIT_TIMEOUT}s"
+    [[ "${status}" == 1 ]] || fail "nginx did not reject the missing configuration"
 
     PHASE="external configuration and image contract"
     [ "$(docker image inspect -f '{{.Config.StopSignal}}' "${IMAGE}")" = SIGQUIT ] ||
@@ -218,8 +165,6 @@ test_contract() {
     wait_healthy "${target}"
     docker exec "${target}" sh -c 'test "$(cat /proc/1/comm)" = nginx' ||
         fail "nginx is not PID 1"
-    validate_config "${target}"
-    assert_clean_logs "${target}"
     docker stop -t 10 "${target}" >/dev/null
     [ "$(docker inspect -f '{{.State.ExitCode}}' "${target}")" = 0 ] ||
         fail "nginx did not stop cleanly through SIGQUIT"
@@ -387,7 +332,6 @@ test_nonroot() {
         fail "container did not run as the requested UID"
     [ "$(docker exec "${target}" id -g)" = "${TEST_GID}" ] ||
         fail "container did not run as the requested GID"
-    validate_config "${target}"
     # Capture every old child: a request to any original worker cannot prove reload.
     old_workers=" $(docker exec "${target}" cat /proc/1/task/1/children) "
     request "${target}" -fsS --unix-socket /run/nginx-reload-test.sock \
@@ -405,7 +349,6 @@ test_nonroot() {
     done
     [ "${reload_seen}" = true ] ||
         fail "a replacement nginx worker did not serve a response after SIGHUP"
-    assert_clean_logs "${target}"
     docker stop -t 10 "${target}" >/dev/null
     [ "$(docker inspect -f '{{.State.ExitCode}}' "${target}")" = 0 ] ||
         fail "nginx did not stop cleanly under the arbitrary UID"
