@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
 
-FROM docker.io/library/alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
+FROM docker.io/library/alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
 
 SHELL ["/bin/ash", "-o", "pipefail", "-c"]
 
@@ -15,7 +15,7 @@ LABEL org.opencontainers.image.title="docker-nginx" \
 
 RUN set -eux; \
   apk add --no-cache --no-progress \
-    "curl=8.23.0-r0" \
+    "curl=8.24.0-r0" \
     "lua5.1-cjson=2.1.0-r12" \
     "nginx=1.30.9-r0" \
     "nginx-mod-http-brotli=1.30.9-r0" \
